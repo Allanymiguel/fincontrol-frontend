@@ -71,12 +71,15 @@ massa sem pedirem:
   - Validação no front com `validarImagem()` de `utils/arquivo.ts`, só para feedback imediato: o back confere
     de novo pelo conteúdo e é quem decide. O limite (`LIMITE_IMAGEM_BYTES`, 2 MiB) é o mesmo número do back.
   - Erros de envio e remoção passam por `mensagemDeErroDoEnvio()` (trata 0, 413, 503 e o campo `arquivo`).
-  - Exiba com o componente `plano-imagem` (`NgOptimizedImage` com `fill` e marcador "Sem imagem"). Ele não
-    aceita URL `blob:`; a prévia usa a URL do servidor com a versão nova.
+  - Exiba a imagem salva com o componente `plano-imagem` (`NgOptimizedImage` com `fill` e marcador "Sem
+    imagem"). A prévia do arquivo ainda não enviado usa `<img>` comum com URL `blob:` (o `NgOptimizedImage`
+    não aceita `blob:`), revogada com `URL.revokeObjectURL` quando deixa de ser usada.
   - A URL vem de `PlanoService.urlImagem(plano)`, com `?v=<versao>`; o download é um link comum com
     `&download=true`, sem blob.
-  - A imagem é uma ação separada do Salvar do formulário (PUT/DELETE em `/planos/{id}/imagem`) e só existe na
-    edição: depois de criar um plano, o form navega para a edição dele.
+  - A imagem só é alterada no **Salvar** do formulário: escolher ou remover deixa uma alteração pendente
+    (`alteracaoImagem`), e o Salvar faz o PUT dos dados e, se der certo, o PUT/DELETE em `/planos/{id}/imagem`.
+    Se só a imagem falhar, o form avisa que os dados foram salvos e mantém a alteração pendente. A imagem só
+    existe na edição: depois de criar um plano, o form navega para a edição dele.
 - **Privacidade (regra do produto):** telas do admin nunca mostram o conteúdo das finanças pessoais dos usuários
   (transações, categorias, contatos), só quantidades.
 
