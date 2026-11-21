@@ -33,11 +33,12 @@ Node 22.22.3 ou mais novo (exigência do Angular CLI 22). Prettier: `printWidth`
 | `models` | Interfaces da resposta (`Cupom`) e do corpo enviado (`CupomRequest`), mais funções puras do domínio |
 | `resolvers` | `ResolveFn` que carrega a entidade nas rotas `edit/:id` |
 | `auth` | `auth-config.ts` (Keycloak e `AUTH_HABILITADA`), guards e interceptor do token |
-| `utils` | `form-errors.ts`, `data.ts` (datas ISO), `documento.ts` (CPF/CNPJ), `data-br-adapter.ts` |
-| `testing` | `keycloak-falso.ts`: Keycloak e JWT falsos para os testes |
+| `utils` | `form-errors.ts`, `data.ts` (datas ISO), `documento.ts` (CPF/CNPJ), `data-br-adapter.ts`, `arquivo.ts` (validação de imagem e erros de envio) |
+| `testing` | `keycloak-falso.ts` (Keycloak e JWT falsos) e `planos-falsos.ts` (`criarPlano`, `criarImagem`) para os testes |
 
 Rotas em `app.routes.ts`, num único arquivo: as telas do usuário ficam sob `userGuard` e as do admin sob
 `adminGuard`, com `title` em pt-BR e `resolve` nas rotas de edição. O menu lateral fica em `app.html`.
+`planos/catalogo` fica fora dos dois grupos (USER e ADMIN acessam) e é declarada antes das rotas de planos.
 
 ## Convenções do projeto
 
@@ -66,14 +67,27 @@ massa sem pedirem:
   destrutivas.
 - **Idioma:** nomes de componentes, métodos e campos em português. Comentários sem acentos; textos da interface em
   pt-BR com acentos. Ícones: `<mat-icon>` usa a fonte Material Symbols Outlined.
+- **Imagens dos planos (S3 no back):**
+  - Validação no front com `validarImagem()` de `utils/arquivo.ts`, só para feedback imediato: o back confere
+    de novo pelo conteúdo e é quem decide. O limite (`LIMITE_IMAGEM_BYTES`, 2 MiB) é o mesmo número do back.
+  - Erros de envio e remoção passam por `mensagemDeErroDoEnvio()` (trata 0, 413, 503 e o campo `arquivo`).
+  - Exiba com o componente `plano-imagem` (`NgOptimizedImage` com `fill` e marcador "Sem imagem"). Ele não
+    aceita URL `blob:`; a prévia usa a URL do servidor com a versão nova.
+  - A URL vem de `PlanoService.urlImagem(plano)`, com `?v=<versao>`; o download é um link comum com
+    `&download=true`, sem blob.
+  - A imagem é uma ação separada do Salvar do formulário (PUT/DELETE em `/planos/{id}/imagem`) e só existe na
+    edição: depois de criar um plano, o form navega para a edição dele.
 - **Privacidade (regra do produto):** telas do admin nunca mostram o conteúdo das finanças pessoais dos usuários
   (transações, categorias, contatos), só quantidades.
 
 ## Autenticação
 
 O login acontece na tela do Keycloak (Authorization Code com PKCE); o app só recebe os tokens, mantidos em
-memória pelo `AuthService`. O `authInterceptor` envia o token em toda chamada, exceto nas rotas listadas em
-`ROTAS_PUBLICAS`; endpoint público novo no back (sem login) precisa entrar nessa regex. Para trabalhar sem
+memória pelo `AuthService`. O `authInterceptor` envia o token em toda chamada do `HttpClient`, exceto nas rotas
+listadas em `ROTAS_PUBLICAS`; endpoint público novo no back chamado pelo `HttpClient` precisa entrar nessa regex.
+A imagem do plano (`GET /planos/{id}/imagem`) é pública, mas o `<img>` e o link de download não passam pelo
+`HttpClient`, então o interceptor não muda. Se um dia algum GET dela passar pelo `HttpClient`, libere só o GET
+dessa rota: o PUT e o DELETE precisam do token. Para trabalhar sem
 Keycloak, use `AUTH_HABILITADA = false` em `auth/auth-config.ts` junto com `FINCONTROL_AUTH=false` no back.
 **Não commite `AUTH_HABILITADA = false`.**
 
