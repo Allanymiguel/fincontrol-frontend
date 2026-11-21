@@ -12,6 +12,7 @@ import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 import { Plano, modulosDoPlano } from '../../../models/plano.model';
 import { PagedResponse } from '../../../services/categoria.service';
 import { PlanoService } from '../../../services/plano.service';
+import { PlanoImagem } from '../plano-imagem/plano-imagem';
 
 @Component({
   imports: [
@@ -23,6 +24,7 @@ import { PlanoService } from '../../../services/plano.service';
     MatPaginatorModule,
     MatButtonModule,
     MatIconModule,
+    PlanoImagem,
     RouterLink,
   ],
   selector: 'app-plano-list',
@@ -30,7 +32,7 @@ import { PlanoService } from '../../../services/plano.service';
   templateUrl: './plano-list.html',
 })
 export class PlanoList implements OnInit {
-  displayedColumns: string[] = ['numero', 'nome', 'precoMensal', 'precoAnual', 'limites', 'modulos', 'ativo', 'acao'];
+  displayedColumns: string[] = ['numero', 'imagem', 'nome', 'precoMensal', 'precoAnual', 'limites', 'modulos', 'ativo', 'acao'];
   dataSource = new MatTableDataSource<Plano>();
   pageIndex = 0;
   pageSize = 10;

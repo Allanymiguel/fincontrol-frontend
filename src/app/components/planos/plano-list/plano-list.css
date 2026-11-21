@@ -10,3 +10,9 @@
 .mat-column-modulos .tag + .tag {
     margin-left: 0.25rem;
 }
+
+/* miniatura 16:9 da imagem do catalogo */
+.miniatura {
+    width: 88px;
+    margin-block: 0.4rem;
+}
