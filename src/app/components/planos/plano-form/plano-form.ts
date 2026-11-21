@@ -1,9 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe, Location } from '@angular/common';
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Observable } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -21,6 +21,13 @@ import { PlanoImagem } from '../plano-imagem/plano-imagem';
 const INTEIRO = /^\d+$/;
 // valor monetario com ate 2 casas decimais
 const DINHEIRO = /^\d+(\.\d{1,2})?$/;
+
+// alteracao da imagem escolhida no formulario: so e aplicada ao clicar em Salvar.
+// previa = URL local (blob:) do arquivo escolhido, revogada quando deixa de ser usada.
+type AlteracaoImagem =
+  | { tipo: 'manter' }
+  | { tipo: 'enviar'; arquivo: File; previa: string }
+  | { tipo: 'remover' };
 
 @Component({
   imports: [
@@ -43,12 +50,16 @@ export class PlanoForm implements OnInit {
   readonly form: FormGroup;
   private readonly location = inject(Location);
 
-  // plano salvo (so na edicao): a imagem e enviada para ele na hora, sem depender do botao Salvar
+  // plano salvo (so na edicao). A imagem escolhida fica pendente e so vai para o back no Salvar.
   readonly plano = signal<Plano | null>(null);
-  readonly enviandoImagem = signal(false);
-  readonly removendoImagem = signal(false);
-  readonly imagemOcupada = computed(() => this.enviandoImagem() || this.removendoImagem());
-  // link direto: o back responde com Content-Disposition attachment (nao passa pelo HttpClient)
+  readonly alteracaoImagem = signal<AlteracaoImagem>({ tipo: 'manter' });
+  readonly novaImagem = computed(() => {
+    const alteracao = this.alteracaoImagem();
+    return alteracao.tipo === 'enviar' ? alteracao : null;
+  });
+  readonly remocaoPendente = computed(() => this.alteracaoImagem().tipo === 'remover');
+  readonly salvando = signal(false);
+  // link direto para a imagem JA salva: o back responde com Content-Disposition attachment
   readonly urlDownload = computed(() => {
     const plano = this.plano();
     return plano ? this.planoService.urlImagem(plano, { download: true }) : null;
@@ -102,6 +113,7 @@ export class PlanoForm implements OnInit {
       liberaExportacao: [false],
       ativo: [true],
     });
+    inject(DestroyRef).onDestroy(() => this.liberarPrevia());
   }
 
   ngOnInit(): void {
@@ -113,13 +125,13 @@ export class PlanoForm implements OnInit {
     }
   }
 
-  // o <input type="file"> fica escondido e e aberto por um botao de verdade (acessivel pelo teclado)
-  enviarImagem(input: HTMLInputElement): void {
+  // o <input type="file"> fica escondido e e aberto por um botao de verdade (acessivel pelo teclado).
+  // Escolher so valida e mostra a previa local: nada e enviado antes do Salvar.
+  escolherImagem(input: HTMLInputElement): void {
     const arquivo = input.files?.[0];
     // limpo sempre, para o mesmo arquivo poder ser escolhido de novo
     input.value = '';
-    const plano = this.plano();
-    if (!arquivo || !plano) return;
+    if (!arquivo || !this.plano()) return;
 
     const problema = validarImagem(arquivo);
     if (problema) {
@@ -127,44 +139,23 @@ export class PlanoForm implements OnInit {
       return;
     }
 
-    this.enviandoImagem.set(true);
-    this.planoService.enviarImagem(plano.id, arquivo).subscribe({
-      next: (atualizado) => {
-        this.enviandoImagem.set(false);
-        this.plano.set(atualizado);
-        this.exibirMensagem('Imagem do plano salva.');
-      },
-      error: (error: unknown) => {
-        this.enviandoImagem.set(false);
-        this.exibirMensagem(mensagemDeErroDoEnvio(error));
-      },
-    });
+    this.liberarPrevia();
+    this.alteracaoImagem.set({ tipo: 'enviar', arquivo, previa: URL.createObjectURL(arquivo) });
   }
 
-  async removerImagem(): Promise<void> {
-    const plano = this.plano();
-    if (!plano?.imagem) return;
+  descartarNovaImagem(): void {
+    this.liberarPrevia();
+    this.alteracaoImagem.set({ tipo: 'manter' });
+  }
 
-    const confirmado = await this.confirmacao.confirmar({
-      titulo: 'Remover imagem',
-      mensagem: `Remover a imagem do plano ${plano.nome}? Ela sai do catálogo e o arquivo é apagado do armazenamento.`,
-      confirmar: 'Remover',
-      perigo: true,
-    });
-    if (!confirmado) return;
+  // marca a remocao; a imagem so e apagada no Salvar (e da para desfazer antes)
+  marcarRemocaoImagem(): void {
+    this.liberarPrevia();
+    this.alteracaoImagem.set({ tipo: 'remover' });
+  }
 
-    this.removendoImagem.set(true);
-    this.planoService.removerImagem(plano.id).subscribe({
-      next: () => {
-        this.removendoImagem.set(false);
-        this.plano.set({ ...plano, imagem: null });
-        this.exibirMensagem('Imagem removida.');
-      },
-      error: (error: unknown) => {
-        this.removendoImagem.set(false);
-        this.exibirMensagem(mensagemDeErroDoEnvio(error, 'Não foi possível remover a imagem.'));
-      },
-    });
+  desfazerRemocaoImagem(): void {
+    this.alteracaoImagem.set({ tipo: 'manter' });
   }
 
   salvar(): void {
@@ -178,27 +169,66 @@ export class PlanoForm implements OnInit {
 
     const id = this.form.get('id')?.value as number | null;
     const payload = this.toRequest();
+    this.salvando.set(true);
 
-    // plano novo: abre a edicao dele, que e onde a imagem do catalogo pode ser enviada
-    const resultado: Observable<Plano | void> = id
-      ? this.planoService.update(id, payload)
-      : this.planoService.create(payload);
-
-    resultado.subscribe({
-      next: (criado) => {
-        if (criado) {
-          this.exibirMensagem('Plano criado. Agora você pode enviar a imagem do catálogo.');
+    if (!id) {
+      // plano novo: abre a edicao dele, que e onde a imagem do catalogo pode ser escolhida
+      this.planoService.create(payload).subscribe({
+        next: (criado) => {
+          this.salvando.set(false);
+          this.exibirMensagem('Plano criado. Agora você pode escolher a imagem do catálogo.');
           this.router.navigate(['/planos/edit', criado.id]);
-          return;
-        }
+        },
+        error: (error: HttpErrorResponse) => this.falhaAoSalvarDados(error),
+      });
+      return;
+    }
+
+    // primeiro os dados; so se derem certo, a alteracao pendente da imagem
+    this.planoService.update(id, payload).subscribe({
+      next: () => this.aplicarAlteracaoImagem(id),
+      error: (error: HttpErrorResponse) => this.falhaAoSalvarDados(error),
+    });
+  }
+
+  // Se a imagem falhar, os dados ja foram salvos: o form continua aberto com a alteracao pendente,
+  // e um novo Salvar tenta de novo (reenviar os mesmos dados nao muda nada nem gera auditoria).
+  private aplicarAlteracaoImagem(id: number): void {
+    const alteracao = this.alteracaoImagem();
+    const operacao: Observable<unknown> =
+      alteracao.tipo === 'enviar'
+        ? this.planoService.enviarImagem(id, alteracao.arquivo)
+        : alteracao.tipo === 'remover'
+          ? this.planoService.removerImagem(id)
+          : of(null);
+
+    operacao.subscribe({
+      next: () => {
+        this.salvando.set(false);
+        this.descartarNovaImagem();
         this.exibirMensagem('Plano salvo com sucesso!');
         this.router.navigate(['/planos']);
       },
-      error: (error: HttpErrorResponse) => {
-        this.exibirMensagem(aplicarErrosDaApi(this.form, error, 'Erro ao salvar plano.'));
-        console.error('Erro ao salvar plano:', error);
+      error: (error: unknown) => {
+        this.salvando.set(false);
+        const padrao = alteracao.tipo === 'remover' ? 'Não foi possível remover a imagem.' : undefined;
+        this.exibirMensagem(
+          `Os dados do plano foram salvos, mas a imagem não foi alterada: ${mensagemDeErroDoEnvio(error, padrao)}`,
+          6000,
+        );
       },
     });
+  }
+
+  private falhaAoSalvarDados(error: HttpErrorResponse): void {
+    this.salvando.set(false);
+    this.exibirMensagem(aplicarErrosDaApi(this.form, error, 'Erro ao salvar plano.'));
+    console.error('Erro ao salvar plano:', error);
+  }
+
+  private liberarPrevia(): void {
+    const alteracao = this.alteracaoImagem();
+    if (alteracao.tipo === 'enviar') URL.revokeObjectURL(alteracao.previa);
   }
 
   async excluir(): Promise<void> {
@@ -243,9 +273,9 @@ export class PlanoForm implements OnInit {
     };
   }
 
-  private exibirMensagem(mensagem: string): void {
+  private exibirMensagem(mensagem: string, duracao = 3000): void {
     this.snack.open(mensagem, 'Ok', {
-      duration: 3000,
+      duration: duracao,
       horizontalPosition: 'end',
       verticalPosition: 'top',
     });

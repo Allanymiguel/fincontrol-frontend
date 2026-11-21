@@ -3,7 +3,6 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { Plano } from '../../../models/plano.model';
-import { ConfirmacaoService } from '../../../services/confirmacao.service';
 import { criarImagem, criarPlano } from '../../../testing/planos-falsos';
 import { PlanoForm } from './plano-form';
 
@@ -64,13 +63,24 @@ describe('PlanoForm', () => {
     expect(navegar).toHaveBeenCalledWith(['/planos']);
   });
 
-  describe('imagem do catalogo', () => {
+  describe('imagem do catalogo (so vale ao clicar em Salvar)', () => {
+    const comImagem = () => criarPlano({ id: 4, nome: 'Essencial', imagem: criarImagem({ versao: 'v-1' }) });
+
+    // jsdom nao tem URL.createObjectURL: a previa local usa este endereco falso
+    beforeEach(() => {
+      Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:previa'), revokeObjectURL: vi.fn() });
+    });
+
     function elemento(): HTMLElement {
       return fixture.nativeElement as HTMLElement;
     }
 
-    function botaoEnviar(): HTMLButtonElement | null {
-      return elemento().querySelector('.botao-enviar-imagem');
+    function botao(classe: string): HTMLButtonElement | null {
+      return elemento().querySelector(`.${classe}`);
+    }
+
+    function botaoSalvar(): HTMLButtonElement {
+      return elemento().querySelector('button[type="submit"]') as HTMLButtonElement;
     }
 
     // simula a escolha do arquivo no <input type="file"> escondido
@@ -87,6 +97,11 @@ describe('PlanoForm', () => {
       return file;
     }
 
+    function clicar(classe: string): void {
+      botao(classe)!.click();
+      fixture.detectChanges();
+    }
+
     function avisos(): string {
       // um aviso novo entra enquanto o anterior ainda esta saindo: junta o texto de todos
       return Array.from(document.body.querySelectorAll('.mat-mdc-snack-bar-container'))
@@ -94,112 +109,158 @@ describe('PlanoForm', () => {
         .join(' ');
     }
 
-    it('no modo criacao so mostra a dica, sem botao de envio', () => {
+    // o Salvar sempre grava os dados primeiro
+    function responderDados(): void {
+      const req = http.expectOne(`${API}/4`);
+      expect(req.request.method).toBe('PUT');
+      req.flush(null, { status: 204, statusText: 'No Content' });
+      fixture.detectChanges();
+    }
+
+    it('no modo criacao so mostra a dica, sem botao de imagem', () => {
       abrir();
 
-      expect(elemento().textContent).toContain('Salve o plano para enviar a imagem do catálogo.');
-      expect(botaoEnviar()).toBeNull();
+      expect(elemento().textContent).toContain('Salve o plano para escolher a imagem do catálogo.');
+      expect(botao('botao-escolher-imagem')).toBeNull();
     });
 
-    it('GIF ou arquivo de 3 MB mostra a mensagem e nao chama a API', () => {
+    it('GIF ou arquivo de 3 MB mostra a mensagem e nao fica pendente', () => {
       abrir(criarPlano({ id: 4 }));
 
       escolher(arquivo('animacao.gif', 'image/gif'));
       expect(avisos()).toContain('Envie uma imagem JPEG, PNG ou WebP.');
-
       escolher(arquivo('grande.jpg', 'image/jpeg', 3 * 1024 * 1024));
       expect(avisos()).toContain('A imagem pode ter no máximo 2 MB.');
 
+      expect(elemento().querySelector('.imagem-previa img')).toBeNull();
       http.expectNone(`${API}/4/imagem`);
     });
 
-    it('PNG valido gera o PUT e atualiza a previa e os metadados', () => {
+    it('escolher a imagem so mostra a previa local, sem chamar a API', () => {
       abrir(criarPlano({ id: 4, nome: 'Essencial' }));
-      expect(botaoEnviar()?.textContent).toContain('Enviar imagem');
 
       escolher(arquivo('logo.png', 'image/png'));
+
+      const previa = elemento().querySelector('.imagem-previa img') as HTMLImageElement;
+      expect(previa.getAttribute('src')).toBe('blob:previa');
+      expect(previa.getAttribute('alt')).toBe('Nova imagem do plano Essencial');
+      expect(elemento().textContent).toContain('logo.png');
+      expect(elemento().textContent).toContain('será enviada ao salvar');
+      http.expectNone(`${API}/4/imagem`);
+    });
+
+    it('Salvar grava os dados, depois envia a imagem e volta para a lista', () => {
+      const form = abrir(criarPlano({ id: 4 }));
+      const logo = arquivo('logo.png', 'image/png');
+      escolher(logo);
+
+      form.salvar();
+      responderDados();
       const req = http.expectOne(`${API}/4/imagem`);
       expect(req.request.method).toBe('PUT');
-      req.flush(criarPlano({ id: 4, imagem: criarImagem({ nome: 'logo.png', versao: 'nova' }) }));
-      fixture.detectChanges();
+      expect((req.request.body as FormData).get('arquivo')).toBe(logo);
+      req.flush(criarPlano({ id: 4, imagem: criarImagem() }));
 
-      expect(elemento().querySelector('app-plano-imagem img')?.getAttribute('src')).toContain('v=nova');
-      expect(elemento().textContent).toContain('logo.png');
-      expect(botaoEnviar()?.textContent).toContain('Trocar imagem');
+      expect(navegar).toHaveBeenCalledWith(['/planos']);
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:previa');
     });
 
-    it('desabilita o botao enquanto envia', () => {
-      abrir(criarPlano({ id: 4 }));
+    it('Salvar sem alterar a imagem so grava os dados', () => {
+      const form = abrir(comImagem());
 
+      form.salvar();
+      responderDados();
+
+      http.expectNone(`${API}/4/imagem`);
+      expect(navegar).toHaveBeenCalledWith(['/planos']);
+    });
+
+    it('erro nos dados nao chega a enviar a imagem', () => {
+      const form = abrir(criarPlano({ id: 4 }));
       escolher(arquivo('logo.png', 'image/png'));
-      expect(botaoEnviar()?.disabled).toBe(true);
-      expect(botaoEnviar()?.textContent).toContain('Enviando');
 
-      http.expectOne(`${API}/4/imagem`).flush(criarPlano({ id: 4, imagem: criarImagem() }));
-      fixture.detectChanges();
-      expect(botaoEnviar()?.disabled).toBe(false);
+      form.salvar();
+      http.expectOne(`${API}/4`).flush(
+        { status: 400, detail: 'Dados inválidos', errors: [{ field: 'nome', message: 'Já existe um plano com esse nome.' }] },
+        { status: 400, statusText: 'Bad Request' },
+      );
+
+      http.expectNone(`${API}/4/imagem`);
+      expect(navegar).not.toHaveBeenCalled();
     });
 
-    it('mostra a mensagem do back quando ele recusa o arquivo', () => {
-      abrir(criarPlano({ id: 4 }));
+    it('Remover so marca a remocao; o Salvar grava os dados e apaga a imagem', () => {
+      const form = abrir(comImagem());
 
+      clicar('botao-remover-imagem');
+      expect(elemento().textContent).toContain('A imagem será removida ao salvar.');
+      expect(elemento().querySelector('.imagem-vazia')?.textContent).toContain('Sem imagem');
+      http.expectNone(`${API}/4/imagem`);
+
+      form.salvar();
+      responderDados();
+      const req = http.expectOne(`${API}/4/imagem`);
+      expect(req.request.method).toBe('DELETE');
+      req.flush(null, { status: 204, statusText: 'No Content' });
+
+      expect(navegar).toHaveBeenCalledWith(['/planos']);
+    });
+
+    it('desfazer a remocao ou descartar a nova imagem volta ao estado salvo', () => {
+      const form = abrir(comImagem());
+
+      clicar('botao-remover-imagem');
+      clicar('botao-desfazer-remocao');
+      escolher(arquivo('logo.png', 'image/png'));
+      clicar('botao-descartar-imagem');
+
+      expect(elemento().querySelector('app-plano-imagem img')?.getAttribute('src')).toContain('v=v-1');
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:previa');
+      form.salvar();
+      responderDados();
+      http.expectNone(`${API}/4/imagem`);
+    });
+
+    it('se a imagem falhar, avisa que os dados foram salvos e mantem a imagem pendente', () => {
+      const form = abrir(criarPlano({ id: 4 }));
       escolher(arquivo('falso.png', 'image/png'));
+
+      form.salvar();
+      responderDados();
       http.expectOne(`${API}/4/imagem`).flush(
         { status: 400, detail: 'Dados inválidos', errors: [{ field: 'arquivo', message: 'Envie uma imagem JPEG, PNG ou WebP.' }] },
         { status: 400, statusText: 'Bad Request' },
       );
       fixture.detectChanges();
 
+      expect(avisos()).toContain('Os dados do plano foram salvos, mas a imagem não foi alterada');
       expect(avisos()).toContain('Envie uma imagem JPEG, PNG ou WebP.');
-      expect(botaoEnviar()?.disabled).toBe(false);
+      expect(navegar).not.toHaveBeenCalled();
+      expect(elemento().querySelector('.imagem-previa img')).not.toBeNull();
+      expect(botaoSalvar().disabled).toBe(false);
     });
 
-    describe('baixar e remover', () => {
-      const comImagem = () => criarPlano({ id: 4, nome: 'Essencial', imagem: criarImagem({ versao: 'v-1' }) });
+    it('desabilita o Salvar e os botoes da imagem enquanto salva', () => {
+      const form = abrir(comImagem());
 
-      function responderConfirmacao(resposta: boolean): ReturnType<typeof vi.spyOn> {
-        return vi.spyOn(TestBed.inject(ConfirmacaoService), 'confirmar').mockResolvedValue(resposta);
-      }
+      form.salvar();
+      fixture.detectChanges();
+      expect(botaoSalvar().disabled).toBe(true);
+      expect(botaoSalvar().textContent).toContain('Salvando');
+      expect(botao('botao-escolher-imagem')?.disabled).toBe(true);
+      expect(botao('botao-remover-imagem')?.disabled).toBe(true);
 
-      it('o link Baixar aponta para a URL com download=true', () => {
-        abrir(comImagem());
+      responderDados();
+    });
 
-        const link = elemento().querySelector('.link-baixar-imagem') as HTMLAnchorElement;
-        expect(link.getAttribute('href')).toBe(`${API}/4/imagem?v=v-1&download=true`);
-      });
+    it('Baixar aponta para a imagem salva e some quando ha alteracao pendente', () => {
+      abrir(comImagem());
 
-      it('sem imagem nao mostra Baixar nem Remover', () => {
-        abrir(criarPlano({ id: 4 }));
+      const link = elemento().querySelector('.link-baixar-imagem') as HTMLAnchorElement;
+      expect(link.getAttribute('href')).toBe(`${API}/4/imagem?v=v-1&download=true`);
 
-        expect(elemento().querySelector('.link-baixar-imagem')).toBeNull();
-        expect(elemento().querySelector('.botao-remover-imagem')).toBeNull();
-      });
-
-      it('cancelar a confirmacao nao chama a API', async () => {
-        const form = abrir(comImagem());
-        const confirmar = responderConfirmacao(false);
-
-        await form.removerImagem();
-
-        expect(confirmar).toHaveBeenCalled();
-        http.expectNone(`${API}/4/imagem`);
-      });
-
-      it('confirmar remove a imagem e mostra o marcador', async () => {
-        const form = abrir(comImagem());
-        responderConfirmacao(true);
-
-        await form.removerImagem();
-        const req = http.expectOne(`${API}/4/imagem`);
-        expect(req.request.method).toBe('DELETE');
-        req.flush(null, { status: 204, statusText: 'No Content' });
-        fixture.detectChanges();
-
-        expect(elemento().querySelector('app-plano-imagem img')).toBeNull();
-        expect(elemento().querySelector('app-plano-imagem')?.textContent).toContain('Sem imagem');
-        expect(elemento().querySelector('.link-baixar-imagem')).toBeNull();
-        expect(avisos()).toContain('Imagem removida.');
-      });
+      escolher(arquivo('logo.png', 'image/png'));
+      expect(elemento().querySelector('.link-baixar-imagem')).toBeNull();
     });
   });
 });

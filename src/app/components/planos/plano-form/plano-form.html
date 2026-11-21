@@ -43,49 +43,83 @@
             <h2 class="label-caps sheet-section">Imagem do catálogo</h2>
             @if (plano(); as atual) {
                 <div class="imagem">
-                    <app-plano-imagem class="imagem-preview" [plano]="atual" />
+                    <!-- previa: o arquivo escolhido (ainda nao enviado; <img> comum porque o NgOptimizedImage nao aceita
+                         blob:), o marcador da remocao ou a imagem salva -->
+                    @if (novaImagem(); as nova) {
+                        <div class="imagem-previa">
+                            <img [src]="nova.previa" [alt]="'Nova imagem do plano ' + atual.nome" />
+                        </div>
+                    } @else if (remocaoPendente()) {
+                        <div class="imagem-previa imagem-vazia">
+                            <mat-icon aria-hidden="true">image</mat-icon>
+                            <span>Sem imagem</span>
+                        </div>
+                    } @else {
+                        <app-plano-imagem class="imagem-preview" [plano]="atual" />
+                    }
+
                     <div class="imagem-info">
-                        @if (atual.imagem; as imagem) {
-                            <p class="imagem-nome">{{ imagem.nome }}</p>
-                            <p class="imagem-meta">
-                                {{ formatarTamanho(imagem.tamanho) }} · enviada em
-                                {{ imagem.enviadaEm | date: 'dd/MM/yyyy HH:mm' }}
-                            </p>
-                        } @else {
-                            <p class="imagem-meta">Este plano ainda não tem imagem.</p>
-                        }
+                        <div aria-live="polite">
+                            @if (novaImagem(); as nova) {
+                                <p class="imagem-nome">{{ nova.arquivo.name }}</p>
+                                <p class="imagem-meta">
+                                    {{ formatarTamanho(nova.arquivo.size) }} ·
+                                    <strong class="imagem-pendente">será enviada ao salvar</strong>
+                                </p>
+                            } @else if (remocaoPendente()) {
+                                <p class="imagem-meta">
+                                    <strong class="imagem-pendente">A imagem será removida ao salvar.</strong>
+                                </p>
+                            } @else if (atual.imagem; as imagem) {
+                                <p class="imagem-nome">{{ imagem.nome }}</p>
+                                <p class="imagem-meta">
+                                    {{ formatarTamanho(imagem.tamanho) }} · enviada em
+                                    {{ imagem.enviadaEm | date: 'dd/MM/yyyy HH:mm' }}
+                                </p>
+                            } @else {
+                                <p class="imagem-meta">Este plano ainda não tem imagem.</p>
+                            }
+                        </div>
                         <p id="ajuda-imagem" class="imagem-ajuda">
-                            JPEG, PNG ou WebP, até 2 MB. A imagem é salva na hora, sem depender do botão Salvar.
+                            JPEG, PNG ou WebP, até 2 MB. A alteração da imagem só vale ao clicar em Salvar.
                         </p>
                         <div class="imagem-acoes">
-                            <button matButton="outlined" type="button" class="botao-enviar-imagem"
-                                (click)="seletor.click()" [disabled]="imagemOcupada()"
-                                aria-describedby="ajuda-imagem">
+                            <button matButton="outlined" type="button" class="botao-escolher-imagem"
+                                (click)="seletor.click()" [disabled]="salvando()" aria-describedby="ajuda-imagem">
                                 <mat-icon>upload</mat-icon>
-                                @if (enviandoImagem()) {
-                                    Enviando…
-                                } @else {
-                                    {{ atual.imagem ? 'Trocar imagem' : 'Enviar imagem' }}
-                                }
+                                {{ (atual.imagem && !remocaoPendente()) || novaImagem() ? 'Trocar imagem' : 'Escolher imagem' }}
                             </button>
                             <input #seletor type="file" class="seletor-imagem" [accept]="aceitaImagem" hidden
-                                (change)="enviarImagem(seletor)" />
-                            @if (atual.imagem) {
+                                (change)="escolherImagem(seletor)" />
+
+                            @if (novaImagem()) {
+                                <button matButton="outlined" type="button" class="botao-descartar-imagem"
+                                    (click)="descartarNovaImagem()" [disabled]="salvando()">
+                                    <mat-icon>undo</mat-icon>
+                                    Descartar nova imagem
+                                </button>
+                            } @else if (remocaoPendente()) {
+                                <button matButton="outlined" type="button" class="botao-desfazer-remocao"
+                                    (click)="desfazerRemocaoImagem()" [disabled]="salvando()">
+                                    <mat-icon>undo</mat-icon>
+                                    Desfazer remoção
+                                </button>
+                            } @else if (atual.imagem) {
                                 <a matButton="outlined" class="link-baixar-imagem" [attr.href]="urlDownload()">
                                     <mat-icon>download</mat-icon>
                                     Baixar
                                 </a>
                                 <button matButton="outlined" type="button" class="botao-perigo botao-remover-imagem"
-                                    (click)="removerImagem()" [disabled]="imagemOcupada()">
+                                    (click)="marcarRemocaoImagem()" [disabled]="salvando()">
                                     <mat-icon>delete</mat-icon>
-                                    {{ removendoImagem() ? 'Removendo…' : 'Remover' }}
+                                    Remover
                                 </button>
                             }
                         </div>
                     </div>
                 </div>
             } @else {
-                <p class="imagem-ajuda">Salve o plano para enviar a imagem do catálogo.</p>
+                <p class="imagem-ajuda">Salve o plano para escolher a imagem do catálogo.</p>
             }
 
             <h2 class="label-caps sheet-section">Limites</h2>
@@ -155,8 +189,8 @@
                 Cancelar
             </button>
 
-            <button matButton="filled" type="submit">
-                Salvar
+            <button matButton="filled" type="submit" [disabled]="salvando()">
+                {{ salvando() ? 'Salvando…' : 'Salvar' }}
             </button>
         </footer>
     </form>
