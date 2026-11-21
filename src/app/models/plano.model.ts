@@ -29,6 +29,13 @@ export interface Plano {
 // Corpo enviado no POST/PUT (formato do PlanoRequestDTO do back). A imagem tem endpoint proprio.
 export type PlanoRequest = Omit<Plano, 'id' | 'imagem'>;
 
+// Item do catalogo (PlanoCatalogoResponseDTO do back): atual = plano da assinatura do usuario logado
+// (sempre false para o admin, que nao tem assinatura)
+export interface ItemCatalogoPlano {
+  plano: Plano;
+  atual: boolean;
+}
+
 // nomes dos modulos que o plano libera (tabela do admin e cards do catalogo)
 export function modulosDoPlano(plano: Plano): string[] {
   const modulos: string[] = [];
