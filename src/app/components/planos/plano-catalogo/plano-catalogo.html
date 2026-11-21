@@ -1,0 +1,68 @@
+<section class="page">
+    <header class="page-header">
+        <div>
+            <h1 class="page-title">Catálogo de planos</h1>
+            @if (auth.isAdmin()) {
+                <p class="page-subtitle">Como os clientes veem os planos ativos e as imagens.</p>
+            } @else {
+                <p class="page-subtitle">Para trocar de plano, fale com o atendimento do FinControl.</p>
+            }
+        </div>
+        @if (auth.isAdmin()) {
+            <a matButton="outlined" routerLink="/planos">
+                <mat-icon>arrow_back</mat-icon>
+                Voltar para Planos
+            </a>
+        }
+    </header>
+
+    @if (carregando()) {
+        <p class="aviso" role="status">Carregando planos…</p>
+    } @else if (erro()) {
+        <p class="aviso" role="alert">Não foi possível carregar os planos. Tente novamente mais tarde.</p>
+    } @else {
+        <ul class="cards">
+            @for (item of itens(); track item.plano.id) {
+                <li>
+                    <article class="card" [class.atual]="item.atual" [attr.aria-labelledby]="'plano-' + item.plano.id">
+                        <app-plano-imagem [plano]="item.plano" />
+                        <div class="card-corpo">
+                            <div class="card-titulo">
+                                <h2 [id]="'plano-' + item.plano.id">{{ item.plano.nome }}</h2>
+                                @if (item.atual) {
+                                    <span class="tag tag-ok selo">Seu plano</span>
+                                }
+                            </div>
+
+                            @if (item.plano.precoMensal === 0) {
+                                <p class="preco">Grátis</p>
+                            } @else {
+                                <p class="preco">R$ {{ item.plano.precoMensal | number: '1.2-2' }}<span>/mês</span></p>
+                                <p class="secundario">ou R$ {{ item.plano.precoAnual | number: '1.2-2' }} por ano</p>
+                            }
+
+                            <ul class="recursos">
+                                <li>{{ item.plano.limiteTransacoes | number }} transações</li>
+                                <li>{{ item.plano.limiteMetas | number }} metas</li>
+                                @for (modulo of modulos(item.plano); track modulo) {
+                                    <li>Módulo {{ modulo }}</li>
+                                }
+                            </ul>
+
+                            @if (item.atual && !item.plano.ativo) {
+                                <p class="secundario">Não disponível para novas assinaturas.</p>
+                            }
+                        </div>
+                    </article>
+                </li>
+            } @empty {
+                <li class="aviso">Nenhum plano disponível no momento.</li>
+            }
+        </ul>
+
+        @if (totalItems() > pageSize) {
+            <mat-paginator [length]="totalItems()" [pageIndex]="pageIndex()" [pageSize]="pageSize"
+                [hidePageSize]="true" (page)="mudarPagina($event)" />
+        }
+    }
+</section>

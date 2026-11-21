@@ -1,0 +1,71 @@
+.cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.card {
+    height: 100%;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+}
+
+/* o plano do usuario: borda de destaque E o selo em texto (nao depende so da cor) */
+.card.atual {
+    border: 2px solid var(--color-accent);
+}
+
+.card app-plano-imagem {
+    border-radius: 0;
+}
+
+.card-corpo {
+    padding: 1rem 1.25rem 1.25rem;
+}
+
+.card-titulo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.card-titulo h2 {
+    margin: 0;
+    font-size: 1.15rem;
+}
+
+.preco {
+    margin: 0.75rem 0 0.15rem;
+    font-size: 1.5rem;
+    font-weight: 700;
+}
+
+.preco span {
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+.recursos {
+    margin: 0.75rem 0 0;
+    padding-left: 1.1rem;
+    line-height: 1.7;
+}
+
+.secundario {
+    margin: 0;
+    color: var(--color-text-primary);
+    font-size: 13px;
+}
+
+.aviso {
+    padding: 2rem 0;
+    text-align: center;
+}
