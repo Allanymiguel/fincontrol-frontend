@@ -9,6 +9,7 @@ Interface do FinControl (Tópicos II, UNITINS): Angular 22 com Angular Material.
 | Node.js | **22.22.3 ou mais novo** (exigência do Angular CLI 22) |
 | Back-end | rodando em `http://localhost:8080` (veja o README do `fincontrol-backend`) |
 | Keycloak | rodando em `http://localhost:8180` (`docker compose up -d` no back-end) |
+| SeaweedFS (S3) | sobe junto no `docker compose up -d` do back-end; guarda as imagens dos planos |
 
 ## Como subir
 
@@ -42,9 +43,26 @@ digitada só lá e o app recebe apenas os tokens, que ficam em memória.
 | Cobranças | "a cobrança de ontem rodou?", dias sem a automática, histórico com falhas e recusas em destaque, rodar agora ("cobrar até" uma data) |
 | Pagamentos | todos os pagamentos com filtros (período, plano, forma, situação, nome ou e-mail), totais por situação e estorno com motivo |
 | Cupons | limite de usos, planos em que o cupom vale e métricas (usos, desconto concedido) |
-| Planos, Categorias Padrão, Parâmetros Fiscais, Faixas IRPF | cadastros do FinControl |
+| Planos | cadastro dos planos, com a imagem do catálogo (miniatura na lista e botão **Ver catálogo**) |
+| Categorias Padrão, Parâmetros Fiscais, Faixas IRPF | cadastros do FinControl |
 | Base de CEPs | revisão, verificação, revalidação com o ViaCEP, importação CSV, interruptor da consulta externa e log de consultas |
 | Auditoria | quem fez o quê e quando, com o "antes e depois" (somente leitura) |
+
+## Imagens dos planos e catálogo
+
+Atende ao Trabalho 5 (upload em Object Storage S3): no FinControl, os "produtos" são os **planos**.
+
+- **Catálogo de planos** (menu Operacional, rota `/planos/catalogo`): os planos ativos em cards com a imagem,
+  os preços, os limites e os módulos. O plano do usuário aparece com o selo **Seu plano**. O admin abre a mesma
+  tela pelo botão **Ver catálogo** da lista de planos.
+- **Imagem no formulário do plano** (seção "Imagem do catálogo", só na edição; depois de criar um plano, o app
+  já abre a edição dele): enviar, trocar, baixar e remover. A imagem é salva na hora, sem depender do Salvar.
+- **Validação:** JPEG, PNG ou WebP, até 2 MB. O front confere tipo e tamanho antes de enviar (feedback
+  imediato); o back confere de novo pelo conteúdo do arquivo e é quem decide.
+- A imagem é lida direto da API (`GET /planos/{id}/imagem?v=...`, pública): o `<img>` e o link **Baixar**
+  (`&download=true`) não passam pelo `HttpClient`. O `?v=` muda a cada envio, então o navegador guarda a
+  imagem em cache e busca a nova quando ela é trocada.
+- Sem imagem, ou se ela não carregar (armazenamento fora do ar), aparece o marcador "Sem imagem".
 
 O endereço do **cadastro completo de cliente** (Criar conta e formulário do admin) usa o componente
 `endereco-cliente`, ligado à base própria de CEPs. O formulário de **contatos** continua com o `CepService`.
@@ -55,3 +73,6 @@ O endereço do **cadastro completo de cliente** (Criar conta e formulário do ad
 npx ng test --watch=false
 npx ng build
 ```
+
+No Node 25 ou mais novo, o teste `auth.service.spec.ts` ("apaga a sessao do login antigo") falha porque o
+`localStorage` experimental do próprio Node substitui o do jsdom. Com o Node 22 LTS ele passa.
