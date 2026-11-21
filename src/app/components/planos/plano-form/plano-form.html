@@ -59,7 +59,7 @@
                         </p>
                         <div class="imagem-acoes">
                             <button matButton="outlined" type="button" class="botao-enviar-imagem"
-                                (click)="seletor.click()" [disabled]="enviandoImagem()"
+                                (click)="seletor.click()" [disabled]="imagemOcupada()"
                                 aria-describedby="ajuda-imagem">
                                 <mat-icon>upload</mat-icon>
                                 @if (enviandoImagem()) {
@@ -70,6 +70,17 @@
                             </button>
                             <input #seletor type="file" class="seletor-imagem" [accept]="aceitaImagem" hidden
                                 (change)="enviarImagem(seletor)" />
+                            @if (atual.imagem) {
+                                <a matButton="outlined" class="link-baixar-imagem" [attr.href]="urlDownload()">
+                                    <mat-icon>download</mat-icon>
+                                    Baixar
+                                </a>
+                                <button matButton="outlined" type="button" class="botao-perigo botao-remover-imagem"
+                                    (click)="removerImagem()" [disabled]="imagemOcupada()">
+                                    <mat-icon>delete</mat-icon>
+                                    {{ removendoImagem() ? 'Removendo…' : 'Remover' }}
+                                </button>
+                            }
                         </div>
                     </div>
                 </div>

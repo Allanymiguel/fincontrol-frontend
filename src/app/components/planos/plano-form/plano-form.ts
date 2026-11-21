@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe, Location } from '@angular/common';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Observable } from 'rxjs';
@@ -46,6 +46,13 @@ export class PlanoForm implements OnInit {
   // plano salvo (so na edicao): a imagem e enviada para ele na hora, sem depender do botao Salvar
   readonly plano = signal<Plano | null>(null);
   readonly enviandoImagem = signal(false);
+  readonly removendoImagem = signal(false);
+  readonly imagemOcupada = computed(() => this.enviandoImagem() || this.removendoImagem());
+  // link direto: o back responde com Content-Disposition attachment (nao passa pelo HttpClient)
+  readonly urlDownload = computed(() => {
+    const plano = this.plano();
+    return plano ? this.planoService.urlImagem(plano, { download: true }) : null;
+  });
   readonly aceitaImagem = ACEITA_IMAGEM;
   readonly formatarTamanho = formatarTamanho;
 
@@ -130,6 +137,32 @@ export class PlanoForm implements OnInit {
       error: (error: unknown) => {
         this.enviandoImagem.set(false);
         this.exibirMensagem(mensagemDeErroDoEnvio(error));
+      },
+    });
+  }
+
+  async removerImagem(): Promise<void> {
+    const plano = this.plano();
+    if (!plano?.imagem) return;
+
+    const confirmado = await this.confirmacao.confirmar({
+      titulo: 'Remover imagem',
+      mensagem: `Remover a imagem do plano ${plano.nome}? Ela sai do catálogo e o arquivo é apagado do armazenamento.`,
+      confirmar: 'Remover',
+      perigo: true,
+    });
+    if (!confirmado) return;
+
+    this.removendoImagem.set(true);
+    this.planoService.removerImagem(plano.id).subscribe({
+      next: () => {
+        this.removendoImagem.set(false);
+        this.plano.set({ ...plano, imagem: null });
+        this.exibirMensagem('Imagem removida.');
+      },
+      error: (error: unknown) => {
+        this.removendoImagem.set(false);
+        this.exibirMensagem(mensagemDeErroDoEnvio(error, 'Não foi possível remover a imagem.'));
       },
     });
   }

@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { Plano } from '../../../models/plano.model';
+import { ConfirmacaoService } from '../../../services/confirmacao.service';
 import { criarImagem, criarPlano } from '../../../testing/planos-falsos';
 import { PlanoForm } from './plano-form';
 
@@ -151,6 +152,54 @@ describe('PlanoForm', () => {
 
       expect(avisos()).toContain('Envie uma imagem JPEG, PNG ou WebP.');
       expect(botaoEnviar()?.disabled).toBe(false);
+    });
+
+    describe('baixar e remover', () => {
+      const comImagem = () => criarPlano({ id: 4, nome: 'Essencial', imagem: criarImagem({ versao: 'v-1' }) });
+
+      function responderConfirmacao(resposta: boolean): ReturnType<typeof vi.spyOn> {
+        return vi.spyOn(TestBed.inject(ConfirmacaoService), 'confirmar').mockResolvedValue(resposta);
+      }
+
+      it('o link Baixar aponta para a URL com download=true', () => {
+        abrir(comImagem());
+
+        const link = elemento().querySelector('.link-baixar-imagem') as HTMLAnchorElement;
+        expect(link.getAttribute('href')).toBe(`${API}/4/imagem?v=v-1&download=true`);
+      });
+
+      it('sem imagem nao mostra Baixar nem Remover', () => {
+        abrir(criarPlano({ id: 4 }));
+
+        expect(elemento().querySelector('.link-baixar-imagem')).toBeNull();
+        expect(elemento().querySelector('.botao-remover-imagem')).toBeNull();
+      });
+
+      it('cancelar a confirmacao nao chama a API', async () => {
+        const form = abrir(comImagem());
+        const confirmar = responderConfirmacao(false);
+
+        await form.removerImagem();
+
+        expect(confirmar).toHaveBeenCalled();
+        http.expectNone(`${API}/4/imagem`);
+      });
+
+      it('confirmar remove a imagem e mostra o marcador', async () => {
+        const form = abrir(comImagem());
+        responderConfirmacao(true);
+
+        await form.removerImagem();
+        const req = http.expectOne(`${API}/4/imagem`);
+        expect(req.request.method).toBe('DELETE');
+        req.flush(null, { status: 204, statusText: 'No Content' });
+        fixture.detectChanges();
+
+        expect(elemento().querySelector('app-plano-imagem img')).toBeNull();
+        expect(elemento().querySelector('app-plano-imagem')?.textContent).toContain('Sem imagem');
+        expect(elemento().querySelector('.link-baixar-imagem')).toBeNull();
+        expect(avisos()).toContain('Imagem removida.');
+      });
     });
   });
 });
