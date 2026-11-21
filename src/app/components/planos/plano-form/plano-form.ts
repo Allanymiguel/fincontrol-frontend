@@ -107,12 +107,18 @@ export class PlanoForm implements OnInit {
     const id = this.form.get('id')?.value as number | null;
     const payload = this.toRequest();
 
-    const resultado: Observable<unknown> = id
+    // plano novo: abre a edicao dele, que e onde a imagem do catalogo pode ser enviada
+    const resultado: Observable<Plano | void> = id
       ? this.planoService.update(id, payload)
       : this.planoService.create(payload);
 
     resultado.subscribe({
-      next: () => {
+      next: (criado) => {
+        if (criado) {
+          this.exibirMensagem('Plano criado. Agora você pode enviar a imagem do catálogo.');
+          this.router.navigate(['/planos/edit', criado.id]);
+          return;
+        }
         this.exibirMensagem('Plano salvo com sucesso!');
         this.router.navigate(['/planos']);
       },
