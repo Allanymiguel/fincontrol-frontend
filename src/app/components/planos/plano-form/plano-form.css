@@ -2,3 +2,40 @@
     margin-top: 0.5rem;
     background: var(--color-bg);
 }
+
+/* imagem do catalogo: previa 16:9 ao lado das informacoes; empilha em telas estreitas */
+.imagem {
+    display: grid;
+    grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
+    gap: 1rem;
+    align-items: start;
+    margin-bottom: 0.5rem;
+}
+
+.imagem-info p {
+    margin: 0 0 0.35rem;
+}
+
+.imagem-nome {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.imagem-meta,
+.imagem-ajuda {
+    color: var(--color-text-primary);
+    font-size: 13px;
+}
+
+.imagem-acoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+
+@media (max-width: 600px) {
+    .imagem {
+        grid-template-columns: 1fr;
+    }
+}

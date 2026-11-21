@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Location } from '@angular/common';
-import { Component, inject, OnInit } from '@angular/core';
+import { DatePipe, Location } from '@angular/common';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Observable } from 'rxjs';
@@ -14,6 +14,8 @@ import { Plano, PlanoRequest } from '../../../models/plano.model';
 import { PlanoService } from '../../../services/plano.service';
 import { aplicarErrosDaApi, limparErrosDaApi, mensagemDeErro } from '../../../utils/form-errors';
 import { ConfirmacaoService } from '../../../services/confirmacao.service';
+import { ACEITA_IMAGEM, formatarTamanho, mensagemDeErroDoEnvio, validarImagem } from '../../../utils/arquivo';
+import { PlanoImagem } from '../plano-imagem/plano-imagem';
 
 // inteiro sem sinal: os limites nao aceitam negativo nem casas decimais
 const INTEIRO = /^\d+$/;
@@ -22,6 +24,8 @@ const DINHEIRO = /^\d+(\.\d{1,2})?$/;
 
 @Component({
   imports: [
+    DatePipe,
+    PlanoImagem,
     ReactiveFormsModule,
     MatFormFieldModule,
     MatInputModule,
@@ -38,6 +42,12 @@ export class PlanoForm implements OnInit {
   private readonly confirmacao = inject(ConfirmacaoService);
   readonly form: FormGroup;
   private readonly location = inject(Location);
+
+  // plano salvo (so na edicao): a imagem e enviada para ele na hora, sem depender do botao Salvar
+  readonly plano = signal<Plano | null>(null);
+  readonly enviandoImagem = signal(false);
+  readonly aceitaImagem = ACEITA_IMAGEM;
+  readonly formatarTamanho = formatarTamanho;
 
   private readonly fieldMessages: Record<string, Record<string, string>> = {
     nome: {
@@ -92,7 +102,36 @@ export class PlanoForm implements OnInit {
 
     if (plano) {
       this.form.patchValue(plano);
+      this.plano.set(plano);
     }
+  }
+
+  // o <input type="file"> fica escondido e e aberto por um botao de verdade (acessivel pelo teclado)
+  enviarImagem(input: HTMLInputElement): void {
+    const arquivo = input.files?.[0];
+    // limpo sempre, para o mesmo arquivo poder ser escolhido de novo
+    input.value = '';
+    const plano = this.plano();
+    if (!arquivo || !plano) return;
+
+    const problema = validarImagem(arquivo);
+    if (problema) {
+      this.exibirMensagem(problema);
+      return;
+    }
+
+    this.enviandoImagem.set(true);
+    this.planoService.enviarImagem(plano.id, arquivo).subscribe({
+      next: (atualizado) => {
+        this.enviandoImagem.set(false);
+        this.plano.set(atualizado);
+        this.exibirMensagem('Imagem do plano salva.');
+      },
+      error: (error: unknown) => {
+        this.enviandoImagem.set(false);
+        this.exibirMensagem(mensagemDeErroDoEnvio(error));
+      },
+    });
   }
 
   salvar(): void {

@@ -40,6 +40,43 @@
                 </mat-form-field>
             </div>
 
+            <h2 class="label-caps sheet-section">Imagem do catálogo</h2>
+            @if (plano(); as atual) {
+                <div class="imagem">
+                    <app-plano-imagem class="imagem-preview" [plano]="atual" />
+                    <div class="imagem-info">
+                        @if (atual.imagem; as imagem) {
+                            <p class="imagem-nome">{{ imagem.nome }}</p>
+                            <p class="imagem-meta">
+                                {{ formatarTamanho(imagem.tamanho) }} · enviada em
+                                {{ imagem.enviadaEm | date: 'dd/MM/yyyy HH:mm' }}
+                            </p>
+                        } @else {
+                            <p class="imagem-meta">Este plano ainda não tem imagem.</p>
+                        }
+                        <p id="ajuda-imagem" class="imagem-ajuda">
+                            JPEG, PNG ou WebP, até 2 MB. A imagem é salva na hora, sem depender do botão Salvar.
+                        </p>
+                        <div class="imagem-acoes">
+                            <button matButton="outlined" type="button" class="botao-enviar-imagem"
+                                (click)="seletor.click()" [disabled]="enviandoImagem()"
+                                aria-describedby="ajuda-imagem">
+                                <mat-icon>upload</mat-icon>
+                                @if (enviandoImagem()) {
+                                    Enviando…
+                                } @else {
+                                    {{ atual.imagem ? 'Trocar imagem' : 'Enviar imagem' }}
+                                }
+                            </button>
+                            <input #seletor type="file" class="seletor-imagem" [accept]="aceitaImagem" hidden
+                                (change)="enviarImagem(seletor)" />
+                        </div>
+                    </div>
+                </div>
+            } @else {
+                <p class="imagem-ajuda">Salve o plano para enviar a imagem do catálogo.</p>
+            }
+
             <h2 class="label-caps sheet-section">Limites</h2>
             <div class="form-grid">
                 <mat-form-field appearance="outline">

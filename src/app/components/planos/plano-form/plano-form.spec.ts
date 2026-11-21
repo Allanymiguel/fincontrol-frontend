@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { Plano } from '../../../models/plano.model';
-import { criarPlano } from '../../../testing/planos-falsos';
+import { criarImagem, criarPlano } from '../../../testing/planos-falsos';
 import { PlanoForm } from './plano-form';
 
 describe('PlanoForm', () => {
@@ -61,5 +61,96 @@ describe('PlanoForm', () => {
     req.flush(null, { status: 204, statusText: 'No Content' });
 
     expect(navegar).toHaveBeenCalledWith(['/planos']);
+  });
+
+  describe('imagem do catalogo', () => {
+    function elemento(): HTMLElement {
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    function botaoEnviar(): HTMLButtonElement | null {
+      return elemento().querySelector('.botao-enviar-imagem');
+    }
+
+    // simula a escolha do arquivo no <input type="file"> escondido
+    function escolher(arquivo: File): void {
+      const input = elemento().querySelector('.seletor-imagem') as HTMLInputElement;
+      Object.defineProperty(input, 'files', { value: [arquivo], configurable: true });
+      input.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    }
+
+    function arquivo(nome: string, tipo: string, tamanho = 1000): File {
+      const file = new File([new Uint8Array(1)], nome, { type: tipo });
+      Object.defineProperty(file, 'size', { value: tamanho });
+      return file;
+    }
+
+    function avisos(): string {
+      // um aviso novo entra enquanto o anterior ainda esta saindo: junta o texto de todos
+      return Array.from(document.body.querySelectorAll('.mat-mdc-snack-bar-container'))
+        .map((aviso) => aviso.textContent)
+        .join(' ');
+    }
+
+    it('no modo criacao so mostra a dica, sem botao de envio', () => {
+      abrir();
+
+      expect(elemento().textContent).toContain('Salve o plano para enviar a imagem do catálogo.');
+      expect(botaoEnviar()).toBeNull();
+    });
+
+    it('GIF ou arquivo de 3 MB mostra a mensagem e nao chama a API', () => {
+      abrir(criarPlano({ id: 4 }));
+
+      escolher(arquivo('animacao.gif', 'image/gif'));
+      expect(avisos()).toContain('Envie uma imagem JPEG, PNG ou WebP.');
+
+      escolher(arquivo('grande.jpg', 'image/jpeg', 3 * 1024 * 1024));
+      expect(avisos()).toContain('A imagem pode ter no máximo 2 MB.');
+
+      http.expectNone(`${API}/4/imagem`);
+    });
+
+    it('PNG valido gera o PUT e atualiza a previa e os metadados', () => {
+      abrir(criarPlano({ id: 4, nome: 'Essencial' }));
+      expect(botaoEnviar()?.textContent).toContain('Enviar imagem');
+
+      escolher(arquivo('logo.png', 'image/png'));
+      const req = http.expectOne(`${API}/4/imagem`);
+      expect(req.request.method).toBe('PUT');
+      req.flush(criarPlano({ id: 4, imagem: criarImagem({ nome: 'logo.png', versao: 'nova' }) }));
+      fixture.detectChanges();
+
+      expect(elemento().querySelector('app-plano-imagem img')?.getAttribute('src')).toContain('v=nova');
+      expect(elemento().textContent).toContain('logo.png');
+      expect(botaoEnviar()?.textContent).toContain('Trocar imagem');
+    });
+
+    it('desabilita o botao enquanto envia', () => {
+      abrir(criarPlano({ id: 4 }));
+
+      escolher(arquivo('logo.png', 'image/png'));
+      expect(botaoEnviar()?.disabled).toBe(true);
+      expect(botaoEnviar()?.textContent).toContain('Enviando');
+
+      http.expectOne(`${API}/4/imagem`).flush(criarPlano({ id: 4, imagem: criarImagem() }));
+      fixture.detectChanges();
+      expect(botaoEnviar()?.disabled).toBe(false);
+    });
+
+    it('mostra a mensagem do back quando ele recusa o arquivo', () => {
+      abrir(criarPlano({ id: 4 }));
+
+      escolher(arquivo('falso.png', 'image/png'));
+      http.expectOne(`${API}/4/imagem`).flush(
+        { status: 400, detail: 'Dados inválidos', errors: [{ field: 'arquivo', message: 'Envie uma imagem JPEG, PNG ou WebP.' }] },
+        { status: 400, statusText: 'Bad Request' },
+      );
+      fixture.detectChanges();
+
+      expect(avisos()).toContain('Envie uma imagem JPEG, PNG ou WebP.');
+      expect(botaoEnviar()?.disabled).toBe(false);
+    });
   });
 });
