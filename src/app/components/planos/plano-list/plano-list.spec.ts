@@ -39,4 +39,10 @@ describe('PlanoList', () => {
       'http://localhost:8080/planos/2/imagem?v=v-9',
     );
   });
+
+  it('tem o botao Ver catalogo', () => {
+    const elemento = abrirCom([]);
+
+    expect(elemento.querySelector('a[href="/planos/catalogo"]')?.textContent).toContain('Ver catálogo');
+  });
 });

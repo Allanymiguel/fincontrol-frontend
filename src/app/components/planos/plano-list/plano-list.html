@@ -4,10 +4,16 @@
             <h1 class="page-title">Planos de assinatura</h1>
             <p class="page-subtitle">{{ totalItems }} {{ totalItems === 1 ? 'plano' : 'planos' }}</p>
         </div>
-        <button matButton="filled" routerLink="/planos/new">
-            <mat-icon>add</mat-icon>
-            Novo plano
-        </button>
+        <div class="acoes-cabecalho">
+            <a matButton="outlined" routerLink="/planos/catalogo">
+                <mat-icon>storefront</mat-icon>
+                Ver catálogo
+            </a>
+            <button matButton="filled" routerLink="/planos/new">
+                <mat-icon>add</mat-icon>
+                Novo plano
+            </button>
+        </div>
     </header>
 
     <div class="filters">

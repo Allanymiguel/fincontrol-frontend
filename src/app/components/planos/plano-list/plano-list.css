@@ -16,3 +16,9 @@
     width: 88px;
     margin-block: 0.4rem;
 }
+
+.acoes-cabecalho {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
