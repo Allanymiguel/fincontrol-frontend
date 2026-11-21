@@ -28,3 +28,12 @@ export interface Plano {
 
 // Corpo enviado no POST/PUT (formato do PlanoRequestDTO do back). A imagem tem endpoint proprio.
 export type PlanoRequest = Omit<Plano, 'id' | 'imagem'>;
+
+// nomes dos modulos que o plano libera (tabela do admin e cards do catalogo)
+export function modulosDoPlano(plano: Plano): string[] {
+  const modulos: string[] = [];
+  if (plano.liberaRecorrencias) modulos.push('Recorrências');
+  if (plano.liberaFiscal) modulos.push('Fiscal');
+  if (plano.liberaExportacao) modulos.push('Exportação');
+  return modulos;
+}

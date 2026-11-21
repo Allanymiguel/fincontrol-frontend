@@ -9,7 +9,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
-import { Plano } from '../../../models/plano.model';
+import { Plano, modulosDoPlano } from '../../../models/plano.model';
 import { PagedResponse } from '../../../services/categoria.service';
 import { PlanoService } from '../../../services/plano.service';
 
@@ -74,11 +74,5 @@ export class PlanoList implements OnInit {
   }
 
   // nomes dos modulos que o plano libera, para exibir na tabela
-  modulos(plano: Plano): string[] {
-    const modulos: string[] = [];
-    if (plano.liberaRecorrencias) modulos.push('Recorrências');
-    if (plano.liberaFiscal) modulos.push('Fiscal');
-    if (plano.liberaExportacao) modulos.push('Exportação');
-    return modulos;
-  }
+  readonly modulos = modulosDoPlano;
 }
