@@ -1,0 +1,57 @@
+<section class="page">
+    <article class="sheet">
+        <header class="sheet-header">
+            <div>
+                <span class="label-caps">Sua conta</span>
+                <h1 class="sheet-title">Meu perfil</h1>
+            </div>
+        </header>
+
+        <div class="sheet-body">
+            @if (usuario(); as usuario) {
+                <dl class="dados">
+                    <div><dt class="label-caps">Nome</dt><dd>{{ usuario.nome }}</dd></div>
+                    <div><dt class="label-caps">E-mail</dt><dd>{{ usuario.email }}</dd></div>
+                    <div><dt class="label-caps">Papel</dt><dd>{{ usuario.papel.nome }}</dd></div>
+                    <div>
+                        <dt class="label-caps">Cadastro</dt>
+                        <dd>{{ usuario.cadastroCompleto ? 'Completo' : 'Simples' }}</dd>
+                    </div>
+                    @if (usuario.perfilFiscal; as perfil) {
+                        <div><dt class="label-caps">Perfil fiscal</dt><dd>{{ perfil.nome }}</dd></div>
+                    }
+                    @if (usuario.atividadeMei; as atividade) {
+                        <div><dt class="label-caps">Atividade do MEI</dt><dd>{{ atividade.nome }}</dd></div>
+                    }
+                    @if (usuario.documento) {
+                        <div><dt class="label-caps">CPF/CNPJ</dt><dd>{{ formatarDocumento(usuario.documento) }}</dd></div>
+                    }
+                    @if (usuario.telefone) {
+                        <div><dt class="label-caps">Telefone</dt><dd>{{ usuario.telefone }}</dd></div>
+                    }
+                    @if (usuario.endereco; as endereco) {
+                        <div class="largo">
+                            <dt class="label-caps">Endereço</dt>
+                            <dd>
+                                {{ endereco.logradouro }}, {{ endereco.numero }}
+                                @if (endereco.complemento) {
+                                    ({{ endereco.complemento }})
+                                }
+                                · {{ endereco.bairro }} · {{ endereco.municipio.nome }}/{{ endereco.municipio.estado.sigla }} ·
+                                CEP {{ formatarCep(endereco.cep) }}
+                            </dd>
+                        </div>
+                    }
+                </dl>
+            } @else if (falhou()) {
+                <p class="callout callout-erro" role="alert">
+                    <mat-icon>error</mat-icon>
+                    Não foi possível carregar o seu perfil.
+                </p>
+                <button matButton="outlined" type="button" (click)="carregar()">Tentar de novo</button>
+            } @else {
+                <mat-spinner diameter="32" aria-label="Carregando o perfil"></mat-spinner>
+            }
+        </div>
+    </article>
+</section>

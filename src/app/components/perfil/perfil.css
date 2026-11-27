@@ -1,0 +1,16 @@
+.dados {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1.25rem;
+    margin: 0;
+}
+
+.dados dd {
+    margin: 0.25rem 0 0;
+    color: var(--color-text-primary);
+    overflow-wrap: anywhere;
+}
+
+.largo {
+    grid-column: 1 / -1;
+}

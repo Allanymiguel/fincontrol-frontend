@@ -40,6 +40,7 @@ import { CepList } from './components/ceps/cep-list/cep-list';
 import { ConsultaCepList } from './components/ceps/consulta-cep-list/consulta-cep-list';
 import { CobrancaList } from './components/cobrancas/cobranca-list/cobranca-list';
 import { PagamentoList } from './components/pagamentos/pagamento-list/pagamento-list';
+import { Perfil } from './components/perfil/perfil';
 import { PlanoCatalogo } from './components/planos/plano-catalogo/plano-catalogo';
 
 export const routes: Routes = [
@@ -55,6 +56,9 @@ export const routes: Routes = [
         // catalogo de planos: usuario (ve o proprio plano destacado) e admin (confere as imagens).
         // Fica antes das rotas de planos do admin, para "catalogo" nunca ser lido como um :id.
         {path: 'planos/catalogo', component: PlanoCatalogo, title: 'Catálogo de planos'},
+
+        // dados do proprio usuario: os dois papeis acessam
+        {path: 'perfil', component: Perfil, title: 'Meu perfil'},
 
         // ===== Operacional: exige a role USER (dados pessoais de cada usuario) =====
         {path: '', canActivateChild: [userGuard], children: [

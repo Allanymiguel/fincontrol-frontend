@@ -35,4 +35,12 @@ describe('App', () => {
     const link = (fixture.nativeElement as HTMLElement).querySelector('a[href="/planos/catalogo"]');
     expect(link?.textContent).toContain('Catálogo de planos');
   });
+
+  it('mostra o link do perfil para quem esta logado', async () => {
+    entrarComo(TOKEN_USER);
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('a[href="/perfil"]')).not.toBeNull();
+  });
 });

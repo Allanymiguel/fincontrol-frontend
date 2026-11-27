@@ -176,6 +176,10 @@
     color: var(--sidebar-text-muted);
 }
 
+.link-perfil {
+    grid-column: 1 / -1;
+}
+
 .botao-sair {
     grid-column: 1 / -1;
     justify-self: stretch;
