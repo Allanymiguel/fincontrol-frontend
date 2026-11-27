@@ -121,6 +121,12 @@ export class AuthService {
       );
   }
 
+  // o Keycloak envia por e-mail o link para criar a nova senha. A resposta e a mesma exista a conta
+  // ou nao
+  esqueciSenha(email: string): Observable<void> {
+    return this.http.post<void>(`${this.apiUrl}/esqueci-senha`, { email });
+  }
+
   // cadastro publico (papel USER) nas duas formas: simples (so o acesso) ou completo
   registrarSimples(dados: CadastroSimplesRequest): Observable<Usuario> {
     return this.http.post<Usuario>(`${this.apiUrl}/registro/simples`, dados);

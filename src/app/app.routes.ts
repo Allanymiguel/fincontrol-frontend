@@ -3,6 +3,7 @@ import { Routes } from '@angular/router';
 import { adminGuard, authGuard, userGuard, visitanteGuard } from './auth/auth.guards';
 import { AuthService } from './services/auth.service';
 import { Login } from './components/auth/login/login';
+import { EsqueciSenha } from './components/auth/esqueci-senha/esqueci-senha';
 import { Registro } from './components/auth/registro/registro';
 import { TransacaoList } from './components/transacoes/transacao-list/transacao-list';
 import { TransacaoForm } from './components/transacoes/transacao-form/transacao-form';
@@ -43,6 +44,7 @@ import { PlanoCatalogo } from './components/planos/plano-catalogo/plano-catalogo
 
 export const routes: Routes = [
     {path: 'login', component: Login, title: 'Entrar', canActivate: [visitanteGuard]},
+    {path: 'esqueci-senha', component: EsqueciSenha, title: 'Esqueci minha senha', canActivate: [visitanteGuard]},
     {path: 'registro', component: Registro, title: 'Criar conta', canActivate: [visitanteGuard]},
 
     // tudo abaixo exige login
