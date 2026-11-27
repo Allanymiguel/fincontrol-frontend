@@ -1,5 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import {
   ActivatedRouteSnapshot,
   CanActivateFn,
@@ -8,19 +10,16 @@ import {
   convertToParamMap,
   provideRouter,
 } from '@angular/router';
-import { AuthService, KEYCLOAK } from '../services/auth.service';
-import { KeycloakFalso, TOKEN_ADMIN, TOKEN_USER, comoKeycloak, criarKeycloakFalso } from '../testing/keycloak-falso';
-import { adminGuard, authGuard, loginGuard } from './auth.guards';
+import { vi } from 'vitest';
+import { TOKEN_ADMIN, TOKEN_USER, entrarComo } from '../testing/sessao-falsa';
+import { adminGuard, authGuard, userGuard, visitanteGuard } from './auth.guards';
 
 describe('guards de autenticacao', () => {
-  let keycloak: KeycloakFalso;
-
-  async function preparar(token?: string): Promise<void> {
-    keycloak = criarKeycloakFalso(token);
+  function preparar(token?: string): void {
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), provideHttpClient(), { provide: KEYCLOAK, useValue: comoKeycloak(keycloak) }],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     });
-    await TestBed.inject(AuthService).iniciar();
+    if (token) entrarComo(token);
   }
 
   function rodar(guard: CanActivateFn, params: Record<string, string> = {}, url = '/'): ReturnType<CanActivateFn> {
@@ -33,67 +32,63 @@ describe('guards de autenticacao', () => {
     return (resultado as UrlTree).toString();
   }
 
-  describe('loginGuard (/login leva ao Keycloak)', () => {
-    it('sem login: chama o Keycloak voltando para a tela pedida e nao abre tela nenhuma', async () => {
-      await preparar(undefined);
+  describe('visitanteGuard (login e cadastro)', () => {
+    it('sem login abre a tela', () => {
+      preparar();
 
-      const resultado = rodar(loginGuard, { returnUrl: '/auditoria' });
-
-      expect(resultado).toBe(false);
-      expect(keycloak.login).toHaveBeenCalledWith({ redirectUri: `${location.origin}/auditoria`, loginHint: undefined });
+      expect(rodar(visitanteGuard)).toBe(true);
     });
 
-    it('depois do cadastro o e-mail ja vai preenchido', async () => {
-      await preparar(undefined);
+    it('quem ja esta logado vai direto para o sistema', () => {
+      preparar(TOKEN_ADMIN);
 
-      rodar(loginGuard, { cadastrado: 'nova@email.com' });
-
-      expect(keycloak.login).toHaveBeenCalledWith({ redirectUri: `${location.origin}/`, loginHint: 'nova@email.com' });
-    });
-
-    it('returnUrl externo ou de volta ao /login vira o inicio do app', async () => {
-      await preparar(undefined);
-
-      rodar(loginGuard, { returnUrl: 'https://site-falso.com' });
-      rodar(loginGuard, { returnUrl: '/login?returnUrl=/painel' });
-
-      expect(keycloak.login).toHaveBeenNthCalledWith(1, { redirectUri: `${location.origin}/`, loginHint: undefined });
-      expect(keycloak.login).toHaveBeenNthCalledWith(2, { redirectUri: `${location.origin}/`, loginHint: undefined });
-    });
-
-    it('quem ja esta logado vai direto para o sistema', async () => {
-      await preparar(TOKEN_ADMIN);
-
-      expect(destino(rodar(loginGuard))).toBe('/');
-      expect(keycloak.login).not.toHaveBeenCalled();
+      expect(destino(rodar(visitanteGuard))).toBe('/');
     });
   });
 
   describe('authGuard', () => {
-    it('sem login manda para /login lembrando a tela', async () => {
-      await preparar(undefined);
+    it('sem login manda para /login lembrando a tela', () => {
+      preparar();
 
       expect(destino(rodar(authGuard, {}, '/pagamentos'))).toBe('/login?returnUrl=%2Fpagamentos');
     });
 
-    it('logado entra', async () => {
-      await preparar(TOKEN_ADMIN);
+    it('logado entra', () => {
+      preparar(TOKEN_ADMIN);
 
       expect(rodar(authGuard)).toBe(true);
     });
   });
 
   describe('adminGuard', () => {
-    it('admin entra na area administrativa', async () => {
-      await preparar(TOKEN_ADMIN);
+    it('admin entra na area administrativa', () => {
+      preparar(TOKEN_ADMIN);
 
       expect(rodar(adminGuard, {}, '/painel')).toBe(true);
     });
 
-    it('usuario sem ADMIN volta para a area dele', async () => {
-      await preparar(TOKEN_USER);
+    it('usuario sem ADMIN e avisado e volta para a area dele', () => {
+      preparar(TOKEN_USER);
+      const avisar = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
 
       expect(destino(rodar(adminGuard, {}, '/painel'))).toBe('/transacoes');
+      expect(avisar).toHaveBeenCalled();
+    });
+  });
+
+  describe('userGuard', () => {
+    it('usuario entra na area operacional', () => {
+      preparar(TOKEN_USER);
+
+      expect(rodar(userGuard, {}, '/transacoes')).toBe(true);
+    });
+
+    it('admin puro e avisado e vai para a area dele', () => {
+      preparar(TOKEN_ADMIN);
+      const avisar = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+
+      expect(destino(rodar(userGuard, {}, '/transacoes'))).toBe('/painel');
+      expect(avisar).toHaveBeenCalled();
     });
   });
 });

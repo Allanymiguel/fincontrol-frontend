@@ -1,4 +1,4 @@
-<!-- um unico router-outlet: login e cadastro so escondem a barra lateral -->
+<!-- um unico router-outlet: as telas de acesso so escondem a barra lateral -->
 <div class="shell" [class.sem-menu]="!mostrarMenu()">
     @if (mostrarMenu()) {
         <aside class="sidebar" [class.aberta]="menuAberto()">
@@ -88,6 +88,9 @@
                             <span class="nav-nome">{{ auth.nome() }}</span>
                             <span class="label-caps nav-papel">{{ auth.isAdmin() ? 'Administrador' : 'Usuário' }}</span>
                         </div>
+                        <a routerLink="/perfil" routerLinkActive="active" class="link-perfil">
+                            <mat-icon aria-hidden="true">account_circle</mat-icon> Meu perfil
+                        </a>
                         <button matButton type="button" class="botao-sair" (click)="sair()">
                             <mat-icon>logout</mat-icon>
                             Sair

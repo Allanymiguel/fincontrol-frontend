@@ -32,8 +32,8 @@ export class App {
     { initialValue: this.router.url },
   );
 
-  // login e cadastro tem tela propria, sem o menu
-  protected readonly mostrarMenu = computed(() => !/^\/(login|registro)(\?|$)/.test(this.url()));
+  // login, nova senha e cadastro tem tela propria, sem o menu
+  protected readonly mostrarMenu = computed(() => !/^\/(login|esqueci-senha|registro)(\?|$)/.test(this.url()));
 
   // ate duas iniciais do nome, para o avatar do rodape da barra lateral
   protected readonly iniciais = computed(() => {

@@ -1,7 +1,9 @@
 import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
-import { adminGuard, authGuard, loginGuard, userGuard, visitanteGuard } from './auth/auth.guards';
+import { adminGuard, authGuard, userGuard, visitanteGuard } from './auth/auth.guards';
 import { AuthService } from './services/auth.service';
+import { Login } from './components/auth/login/login';
+import { EsqueciSenha } from './components/auth/esqueci-senha/esqueci-senha';
 import { Registro } from './components/auth/registro/registro';
 import { TransacaoList } from './components/transacoes/transacao-list/transacao-list';
 import { TransacaoForm } from './components/transacoes/transacao-form/transacao-form';
@@ -38,11 +40,12 @@ import { CepList } from './components/ceps/cep-list/cep-list';
 import { ConsultaCepList } from './components/ceps/consulta-cep-list/consulta-cep-list';
 import { CobrancaList } from './components/cobrancas/cobranca-list/cobranca-list';
 import { PagamentoList } from './components/pagamentos/pagamento-list/pagamento-list';
+import { Perfil } from './components/perfil/perfil';
 import { PlanoCatalogo } from './components/planos/plano-catalogo/plano-catalogo';
 
 export const routes: Routes = [
-    // o login e a tela do Keycloak (tema do FinControl); /login so redireciona para ela
-    {path: 'login', title: 'Entrar', canActivate: [loginGuard], children: []},
+    {path: 'login', component: Login, title: 'Entrar', canActivate: [visitanteGuard]},
+    {path: 'esqueci-senha', component: EsqueciSenha, title: 'Esqueci minha senha', canActivate: [visitanteGuard]},
     {path: 'registro', component: Registro, title: 'Criar conta', canActivate: [visitanteGuard]},
 
     // tudo abaixo exige login
@@ -53,6 +56,9 @@ export const routes: Routes = [
         // catalogo de planos: usuario (ve o proprio plano destacado) e admin (confere as imagens).
         // Fica antes das rotas de planos do admin, para "catalogo" nunca ser lido como um :id.
         {path: 'planos/catalogo', component: PlanoCatalogo, title: 'Catálogo de planos'},
+
+        // dados do proprio usuario: os dois papeis acessam
+        {path: 'perfil', component: Perfil, title: 'Meu perfil'},
 
         // ===== Operacional: exige a role USER (dados pessoais de cada usuario) =====
         {path: '', canActivateChild: [userGuard], children: [

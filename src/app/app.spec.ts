@@ -1,14 +1,15 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { App } from './app';
-import { AuthService, KEYCLOAK } from './services/auth.service';
-import { TOKEN_USER, comoKeycloak, criarKeycloakFalso } from './testing/keycloak-falso';
+import { TOKEN_USER, entrarComo } from './testing/sessao-falsa';
 
 describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     })
       .compileComponents();
   });
@@ -27,12 +28,19 @@ describe('App', () => {
   });
 
   it('mostra o catalogo de planos no menu do usuario', async () => {
-    TestBed.overrideProvider(KEYCLOAK, { useValue: comoKeycloak(criarKeycloakFalso(TOKEN_USER)) });
-    await TestBed.inject(AuthService).iniciar();
+    entrarComo(TOKEN_USER);
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
 
     const link = (fixture.nativeElement as HTMLElement).querySelector('a[href="/planos/catalogo"]');
     expect(link?.textContent).toContain('Catálogo de planos');
+  });
+
+  it('mostra o link do perfil para quem esta logado', async () => {
+    entrarComo(TOKEN_USER);
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('a[href="/perfil"]')).not.toBeNull();
   });
 });

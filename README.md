@@ -8,7 +8,7 @@ Interface do FinControl (Tópicos II, UNITINS): Angular 22 com Angular Material.
 |---|---|
 | Node.js | **22.22.3 ou mais novo** (exigência do Angular CLI 22) |
 | Back-end | rodando em `http://localhost:8080` (veja o README do `fincontrol-backend`) |
-| Keycloak | rodando em `http://localhost:8180` (`docker compose up -d` no back-end) |
+| Keycloak | sobe com `docker compose up -d` no back-end; só o back-end fala com ele |
 | SeaweedFS (S3) | sobe junto no `docker compose up -d` do back-end; guarda as imagens dos planos |
 
 ## Como subir
@@ -18,21 +18,30 @@ npm ci
 npx ng serve
 ```
 
-Abra <http://localhost:4200>: sem sessão, o app leva para a tela de login do Keycloak (com o
-visual do FinControl). Entre com `admin@fincontrol.com` / `admin12345`. O admin cai no **Painel**.
+Abra <http://localhost:4200>: sem sessão, o app mostra a tela de login. Entre com
+`admin@fincontrol.com` / `admin12345`. O admin cai no **Painel**.
 
-## Login
+## Autenticação
 
-O login é feito na tela do **Keycloak** (Authorization Code com PKCE, biblioteca `keycloak-js`): a senha é
-digitada só lá e o app recebe apenas os tokens, que ficam em memória.
+O front fala **só com a API**; é o back-end Quarkus que conversa com o Keycloak.
 
-- `src/app/auth/auth-config.ts`: endereço do Keycloak, realm e client (`fincontrol-frontend`), e a chave
-  `AUTH_HABILITADA` para usar o app sem login.
-- `AuthService` abre o app recuperando a sessão do Keycloak sem pedir senha (`check-sso`, com
-  `public/silent-check-sso.html`), renova o token e faz o logout direto no Keycloak.
-- `/login` não tem tela: o `loginGuard` redireciona para o Keycloak, que depois volta para a tela pedida.
-- A tela de login (tema), o "Esqueci minha senha" e o Mailpit ficam no `fincontrol-backend` (veja o `KEYCLOAK.md`).
-- A tela **Criar conta** continua no app; depois do cadastro, o login do Keycloak já vem com o e-mail preenchido.
+| Tela ou ação | Chamada |
+|---|---|
+| Entrar (`/login`) | `POST /auth/login` |
+| Criar conta (`/registro`) | `POST /auth/registro/simples` ou `/completo` |
+| Esqueci minha senha (`/esqueci-senha`) | `POST /auth/esqueci-senha` (o link chega por e-mail) |
+| Recuperar a sessão ao abrir e renovar o token | `POST /auth/refresh` |
+| Meu perfil (`/perfil`) | `GET /auth/me` |
+| Sair | `POST /auth/logout` |
+
+- O **access token** fica só em memória (`AuthService`). O **refresh token** fica num cookie `HttpOnly`
+  criado pela API, que o JavaScript não lê.
+- `auth/auth.interceptor.ts` envia o token, renova antes de vencer ou no 401 e avisa no 403. A sessão só é
+  encerrada quando a renovação responde 401: com a API ou o Keycloak fora do ar, a pessoa continua logada.
+- `auth/auth.guards.ts`: `authGuard` (exige login), `userGuard` e `adminGuard` (papéis `USER` e `ADMIN`) e
+  `visitanteGuard` (telas de acesso). Os guards melhoram a navegação; quem protege os dados é a API.
+- `auth/auth-config.ts` tem a chave `AUTH_HABILITADA` para usar o app sem login.
+- Em produção, o front e a API precisam estar no mesmo *site* (o cookie é `SameSite=Strict`).
 
 ## Área administrativa (menu "Admin")
 
@@ -76,6 +85,3 @@ O endereço do **cadastro completo de cliente** (Criar conta e formulário do ad
 npx ng test --watch=false
 npx ng build
 ```
-
-No Node 25 ou mais novo, o teste `auth.service.spec.ts` ("apaga a sessao do login antigo") falha porque o
-`localStorage` experimental do próprio Node substitui o do jsdom. Com o Node 22 LTS ele passa.
