@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
+import { avisoDeAcessoNegado } from './acesso-negado';
 import { AUTH_HABILITADA } from './auth-config';
 
 // Os guards so melhoram a navegacao: quem protege os dados de verdade e o @RolesAllowed do back.
@@ -20,6 +21,7 @@ export const userGuard: CanActivateFn = (_route, state) => {
   if (!AUTH_HABILITADA || auth.temRoleUser()) return true;
   if (!auth.logado()) return router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
 
+  avisoDeAcessoNegado()();
   return router.createUrlTree([auth.rotaInicial()]);
 };
 
@@ -30,7 +32,8 @@ export const adminGuard: CanActivateFn = (_route, state) => {
   if (!AUTH_HABILITADA || auth.isAdmin()) return true;
   if (!auth.logado()) return router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
 
-  // logado sem ser admin: volta para a area dele
+  // logado sem ser admin: avisa e volta para a area dele
+  avisoDeAcessoNegado()();
   return router.createUrlTree([auth.rotaInicial()]);
 };
 

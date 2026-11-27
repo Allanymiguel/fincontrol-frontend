@@ -1,11 +1,13 @@
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router, provideRouter } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { vi } from 'vitest';
 import { AuthService } from '../services/auth.service';
 import { TOKEN_USER, URL_AUTH, criarJwt, entrarComo } from '../testing/sessao-falsa';
+import { MENSAGEM_ACESSO_NEGADO } from './acesso-negado';
 import { authInterceptor } from './auth.interceptor';
 
 describe('authInterceptor', () => {
@@ -55,6 +57,18 @@ describe('authInterceptor', () => {
     const repetido = http.expectOne(URL_API);
     expect(repetido.request.headers.get('Authorization')).toBe(autorizacao(NOVO));
     repetido.flush([]);
+  });
+
+  it('no 403 avisa a falta de permissao, sem renovar nem deslogar', async () => {
+    const auth = entrarComo(TOKEN_USER);
+    const avisar = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+    const chamada = firstValueFrom(cliente.get(URL_API));
+
+    http.expectOne(URL_API).flush(null, { status: 403, statusText: 'Forbidden' });
+
+    await expect(chamada).rejects.toBeTruthy();
+    expect(avisar).toHaveBeenCalledWith(MENSAGEM_ACESSO_NEGADO, 'Fechar', expect.anything());
+    expect(auth.logado()).toBe(true);
   });
 
   it('se a sessao acabou, encerra e propaga o erro', async () => {

@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import {
   ActivatedRouteSnapshot,
   CanActivateFn,
@@ -9,6 +10,7 @@ import {
   convertToParamMap,
   provideRouter,
 } from '@angular/router';
+import { vi } from 'vitest';
 import { TOKEN_ADMIN, TOKEN_USER, entrarComo } from '../testing/sessao-falsa';
 import { adminGuard, authGuard, userGuard, visitanteGuard } from './auth.guards';
 
@@ -65,10 +67,12 @@ describe('guards de autenticacao', () => {
       expect(rodar(adminGuard, {}, '/painel')).toBe(true);
     });
 
-    it('usuario sem ADMIN volta para a area dele', () => {
+    it('usuario sem ADMIN e avisado e volta para a area dele', () => {
       preparar(TOKEN_USER);
+      const avisar = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
 
       expect(destino(rodar(adminGuard, {}, '/painel'))).toBe('/transacoes');
+      expect(avisar).toHaveBeenCalled();
     });
   });
 
@@ -79,10 +83,12 @@ describe('guards de autenticacao', () => {
       expect(rodar(userGuard, {}, '/transacoes')).toBe(true);
     });
 
-    it('admin puro vai para a area dele', () => {
+    it('admin puro e avisado e vai para a area dele', () => {
       preparar(TOKEN_ADMIN);
+      const avisar = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
 
       expect(destino(rodar(userGuard, {}, '/transacoes'))).toBe('/painel');
+      expect(avisar).toHaveBeenCalled();
     });
   });
 });
