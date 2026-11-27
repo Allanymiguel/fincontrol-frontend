@@ -1,7 +1,8 @@
 import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
-import { adminGuard, authGuard, loginGuard, userGuard, visitanteGuard } from './auth/auth.guards';
+import { adminGuard, authGuard, userGuard, visitanteGuard } from './auth/auth.guards';
 import { AuthService } from './services/auth.service';
+import { Login } from './components/auth/login/login';
 import { Registro } from './components/auth/registro/registro';
 import { TransacaoList } from './components/transacoes/transacao-list/transacao-list';
 import { TransacaoForm } from './components/transacoes/transacao-form/transacao-form';
@@ -41,8 +42,7 @@ import { PagamentoList } from './components/pagamentos/pagamento-list/pagamento-
 import { PlanoCatalogo } from './components/planos/plano-catalogo/plano-catalogo';
 
 export const routes: Routes = [
-    // o login e a tela do Keycloak (tema do FinControl); /login so redireciona para ela
-    {path: 'login', title: 'Entrar', canActivate: [loginGuard], children: []},
+    {path: 'login', component: Login, title: 'Entrar', canActivate: [visitanteGuard]},
     {path: 'registro', component: Registro, title: 'Criar conta', canActivate: [visitanteGuard]},
 
     // tudo abaixo exige login

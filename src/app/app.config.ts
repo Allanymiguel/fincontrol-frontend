@@ -64,7 +64,7 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => {
       inject(MatIconRegistry).setDefaultFontSetClass('material-symbols-outlined');
     }),
-    // antes da primeira navegacao: recupera a sessao do Keycloak (ou conclui o login que acabou de voltar)
+    // antes da primeira navegacao: recupera a sessao pelo cookie, sem pedir senha
     provideAppInitializer(() => inject(AuthService).iniciar()),
   ],
 };
