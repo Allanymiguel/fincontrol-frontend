@@ -4,10 +4,10 @@
 
 Interface do FinControl (Tópicos II, UNITINS): controle financeiro pessoal/MEI (área do usuário) e área
 administrativa (painel, usuários, cobranças, pagamentos, cupons, planos, auditoria, base de CEPs).
-Angular 22 com componentes standalone, Angular Material, `keycloak-js` e testes com Vitest.
+Angular 22 com componentes standalone, Angular Material e testes com Vitest.
 
 A API é **outro repositório** (`fincontrol-backend`, normalmente clonado ao lado deste, em
-`../fincontrol-backend`), que também sobe o Keycloak (`docker compose up -d`). Os `models/*.model.ts` espelham os
+`../fincontrol-backend`), que também sobe o Keycloak (`docker compose up -d`); o front não fala com ele. Os `models/*.model.ts` espelham os
 DTOs do back: quando um DTO, endpoint ou código de enum muda lá, ajuste aqui num commit próprio deste repositório.
 
 Documentação para humanos: `README.md` (como subir, login, telas da área administrativa).
@@ -16,7 +16,7 @@ Documentação para humanos: `README.md` (como subir, login, telas da área admi
 
 ```bash
 npm ci
-npx ng serve                       # http://localhost:4200 (precisa do back em :8080 e do Keycloak em :8180)
+npx ng serve                       # http://localhost:4200 (precisa do back em :8080)
 npx ng test --watch=false          # Vitest + jsdom
 npx ng test --watch=false --include src/app/services/auth.service.spec.ts   # um arquivo
 npx ng build                       # build de produção (falha se passar dos budgets do angular.json)
@@ -32,9 +32,9 @@ Node 22.22.3 ou mais novo (exigência do Angular CLI 22). Prettier: `printWidth`
 | `services` | Um service por recurso da API (`findAll`, `findById`, `create`, `update`, `delete`) |
 | `models` | Interfaces da resposta (`Cupom`) e do corpo enviado (`CupomRequest`), mais funções puras do domínio |
 | `resolvers` | `ResolveFn` que carrega a entidade nas rotas `edit/:id` |
-| `auth` | `auth-config.ts` (Keycloak e `AUTH_HABILITADA`), guards e interceptor do token |
+| `auth` | `auth-config.ts` (`AUTH_HABILITADA`), guards, interceptor do token e aviso de acesso negado |
 | `utils` | `form-errors.ts`, `data.ts` (datas ISO), `documento.ts` (CPF/CNPJ), `data-br-adapter.ts`, `arquivo.ts` (validação de imagem e erros de envio) |
-| `testing` | `keycloak-falso.ts` (Keycloak e JWT falsos) e `planos-falsos.ts` (`criarPlano`, `criarImagem`) para os testes |
+| `testing` | `sessao-falsa.ts` (JWT falso e `entrarComo`) e `planos-falsos.ts` (`criarPlano`, `criarImagem`) para os testes |
 
 Rotas em `app.routes.ts`, num único arquivo: as telas do usuário ficam sob `userGuard` e as do admin sob
 `adminGuard`, com `title` em pt-BR e `resolve` nas rotas de edição. O menu lateral fica em `app.html`.
@@ -85,13 +85,15 @@ massa sem pedirem:
 
 ## Autenticação
 
-O login acontece na tela do Keycloak (Authorization Code com PKCE); o app só recebe os tokens, mantidos em
-memória pelo `AuthService`. O `authInterceptor` envia o token em toda chamada do `HttpClient`, exceto nas rotas
-listadas em `ROTAS_PUBLICAS`; endpoint público novo no back chamado pelo `HttpClient` precisa entrar nessa regex.
+O front fala **só com a API** (nunca com o Keycloak, e sem bibliotecas dele). O `AuthService` guarda o access
+token em memória; o refresh token fica num cookie `HttpOnly` que só vai nas chamadas a `/auth` com
+`withCredentials` e, em `refresh` e `logout`, com o header `X-Requested-With`. O `authInterceptor` envia o token
+em toda chamada do `HttpClient`, exceto nas rotas listadas em `ROTAS_PUBLICAS`; endpoint público novo no back
+chamado pelo `HttpClient` precisa entrar nessa regex. Só um 401 da renovação encerra a sessão.
 A imagem do plano (`GET /planos/{id}/imagem`) é pública, mas o `<img>` e o link de download não passam pelo
 `HttpClient`, então o interceptor não muda. Se um dia algum GET dela passar pelo `HttpClient`, libere só o GET
 dessa rota: o PUT e o DELETE precisam do token. Para trabalhar sem
-Keycloak, use `AUTH_HABILITADA = false` em `auth/auth-config.ts` junto com `FINCONTROL_AUTH=false` no back.
+login, use `AUTH_HABILITADA = false` em `auth/auth-config.ts` junto com `FINCONTROL_AUTH=false` no back.
 **Não commite `AUTH_HABILITADA = false`.**
 
 ## Git
